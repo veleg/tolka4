@@ -5,8 +5,9 @@ import math
 from math import floor
 
 # ================== НАСТРОЙКИ ==================
-SYMBOL = "BOME/USDT:USDT"
-SIM_DIRECTION = "LONG"  # LONG / SHORT
+SYMBOL = "TON/USDT:USDT"
+# SIM_DIRECTION = "LONG"  # LONG / SHORT
+SIM_DIRECTION = "SHORT"  # LONG / SHORT
 
 ACCOUNTS = [
     {
@@ -14,27 +15,27 @@ ACCOUNTS = [
         "apiKey": "",
         "secret": "",
     },
-    {
-        "name": "ACC2",
-        "apiKey": "",
-        "secret": "",
-    },
+    # {
+        # "name": "ACC2",
+        # "apiKey": "",
+        # "secret": "",
+    # },
 ]
 
 #Диапазон для рыночных ордеров
-TAKER_USD_MIN, TAKER_USD_MAX = 5.5, 6
+TAKER_USD_MIN, TAKER_USD_MAX = 5.1, 6
 
 #Диапазон для поджимов
-MAKER_USD_MIN, MAKER_USD_MAX = 5.5, 6
+MAKER_USD_MIN, MAKER_USD_MAX = 5.1, 6
 
 #Интервал для рыночных оредров
-TAKER_INTERVAL_MIN, TAKER_INTERVAL_MAX = 0.1, 0.2
+TAKER_INTERVAL_MIN, TAKER_INTERVAL_MAX = 4, 7
 
 #Минимальй ордер для охоты в USDT
-HUNT_THRESHOLD_USD = 100
+HUNT_THRESHOLD_USD = 3000
 
 #Диапазон поиска
-HUNT_PCT = 0.1 / 100
+HUNT_PCT = 0.01 / 100
 
 # ===============================================
 
@@ -57,7 +58,12 @@ def normalize_precision(step):
     s = f"{step:.16f}".rstrip("0").rstrip(".")
     return len(s.split(".")[1]) if "." in s else 0
 
+def floor_price(price, tick_size):
+    return math.floor(price / tick_size) * tick_size
 
+def ceil_price(price, tick_size):
+    return math.ceil(price / tick_size) * tick_size
+    
 def usd_to_qty(usd, price):
     raw = usd / (price * contract_size)
     qty = floor(raw / step_size) * step_size
@@ -221,9 +227,9 @@ async def maker_task():
 
         # ================== HUNT ==================
         if SIM_DIRECTION == "LONG":
-            hunt_min = best_bid * (1 - HUNT_PCT)
+            hunt_min = round(floor_price(best_bid * (1 - HUNT_PCT), tick_size), price_precision)
             hunt_max = best_bid
-        
+            
             for bid_price, bid_qty in bids[:30]:
                 bid_usd = bid_price * bid_qty * contract_size
                 if not (hunt_min <= bid_price <= hunt_max):
@@ -279,9 +285,9 @@ async def maker_task():
                     break  # ❗ один hunt на OB
                 break
         elif SIM_DIRECTION == "SHORT":
-            hunt_max = best_ask * (1 + HUNT_PCT)
+            hunt_max = ceil_price(best_ask * (1 + HUNT_PCT), tick_size)
             hunt_min = best_ask
-        
+
             for ask_price, ask_qty in asks[:30]:
                 ask_usd = ask_price * ask_qty * contract_size
                 if not (hunt_min <= ask_price <= hunt_max):
